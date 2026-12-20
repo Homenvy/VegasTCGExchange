@@ -370,6 +370,7 @@ button {
 .content-wrapper { display: block; }
 .form-container { max-width: 720px; margin: 0 auto; }
 .registration-back { margin-top: 18px !important; }
+[hidden] { display: none !important; }
 </style>
 <meta content="noindex,nofollow,noarchive" name="robots"/></head>
 <body>
@@ -390,30 +391,15 @@ button {
 </div>
 </div>
 <div class="container">
-<!-- COUNTDOWN -->
-<div class="countdown-container">
-<div class="countdown-title">EVENT COUNTDOWN</div>
-<div class="countdown-subtitle">Vegas TCG Exchange — Saturday-Sunday September 5th-6th</div>
-<div class="countdown-timer-grid">
-<div class="countdown-tile"><div class="countdown-num" id="days">00</div><span>DAYS</span></div>
-<div class="countdown-tile"><div class="countdown-num" id="hours">00</div><span>HOURS</span></div>
-<div class="countdown-tile"><div class="countdown-num" id="minutes">00</div><span>MINUTES</span></div>
-<div class="countdown-tile"><div class="countdown-num" id="seconds">00</div><span>SECONDS</span></div>
-</div>
-<div class="countdown-meta">
-    Saturday: <span>11:00 AM–5:00 PM</span>  |  Sunday: <span>11:00 AM–5:00 PM</span><br/>
-    Location: <span><a href="https://www.google.com/maps?q=128+Fremont+Street,+Las+Vegas,+NV" target="_blank">128 Fremont Street, Las Vegas, NV 89101</a> - Longhorn Banquet Room</span>
-</div>
-</div>
-<!-- NEXT EVENT COUNTDOWN -->
 <div class="content-wrapper">
 <!-- FORM -->
 <div class="form-container">
 <h1>Complete Vendor Registration</h1>
 <p>Thank you for reserving your table(s). Complete the form below so the Vegas TCG Exchange organizers have your vendor, contact, and product information.</p>
 <h2 style="text-align:center">Event Details</h2>
-<p>Vegas TCG Exchange takes place Saturday, September 5th and Sunday, September 6th, 2026 from 11:00 AM–5:00 PM each day. Location: <a href="https://www.google.com/maps?q=128+Fremont+Street,+Las+Vegas,+NV" target="_blank">128 Fremont Street, Las Vegas, NV 89101</a> - Longhorn Banquet Room.</p>
-<form id="vendorForm">
+<p>Location: <a href="https://www.google.com/maps?q=128+Fremont+Street,+Las+Vegas,+NV" target="_blank">128 Fremont Street, Las Vegas, NV 89101</a> - Longhorn Banquet Room.</p>
+<p id="registration-unavailable" hidden>No upcoming weekends are scheduled. If you already paid, contact the organizers.</p>
+<form id="vendorForm" hidden>
 <input name="Name" placeholder="Full Name" required="" type="text"/>
 <input name="Email" placeholder="Email Address" required="" type="email"/>
 <input name="Phone" placeholder="Phone Number" required="" type="tel"/>
@@ -430,8 +416,9 @@ button {
 <input name="Product1" placeholder="Top Product (required)" required="" type="text"/>
 <input name="Product2" placeholder="Second Product" type="text"/>
 <input name="Product3" placeholder="Third Product" type="text"/>
-<p><strong>Registration includes both event days:</strong><br/>Saturday, September 5th from 11:00 AM–5:00 PM<br/>Sunday, September 6th from 11:00 AM–5:00 PM</p>
-<input name="EventDays" type="hidden" value="Both Days — September 5th-6th, 2026"/>
+<p><strong>Registration includes both event days:</strong><br/><span id="registration-saturday"></span> from 11:00 AM–5:00 PM<br/><span id="registration-sunday"></span> from 11:00 AM–5:00 PM</p>
+<p>If these dates don’t match the weekend you paid for, contact the organizers before submitting.</p>
+<input id="eventDays" name="EventDays" type="hidden" value=""/>
 <input name="EventSchedule" type="hidden" value="Saturday 11:00 AM-5:00 PM; Sunday 11:00 AM-5:00 PM"/>
 <input name="EventLocation" type="hidden" value="128 Fremont Street, Las Vegas, NV 89101 - Longhorn Banquet Room"/>
 <input id="registrationId" name="RegistrationID" type="hidden"/>
@@ -453,21 +440,30 @@ button {
 <!-- ACCORDION -->
 </div>
 </div>
+<script src="../event-schedule.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
 <script>
-function createRegistrationId() {
+function createRegistrationId(eventCode) {
   const randomBytes = new Uint8Array(4);
   crypto.getRandomValues(randomBytes);
   const randomCode = Array.from(randomBytes, byte =>
     byte.toString(16).padStart(2, "0")
   ).join("").toUpperCase();
-  return `VTCG-SEP26-${randomCode}`;
+  return `VTCG-${eventCode}-${randomCode}`;
 }
 
 window.addEventListener('load', function() {
-  emailjs.init("b-9HIa88wAjlDtLpM");
-
   const form = document.getElementById('vendorForm');
+  const event = registrationEventAt();
+  if (!event) {
+    document.getElementById('registration-unavailable').hidden = false;
+    return;
+  }
+  document.getElementById('registration-saturday').textContent = fullDay.format(event.start);
+  document.getElementById('registration-sunday').textContent = fullDay.format(event.sunday);
+  document.getElementById('eventDays').value = "Both Days — " + dateRange.formatRange(event.start, event.sunday);
+  form.hidden = false;
+  emailjs.init("b-9HIa88wAjlDtLpM");
   const status = document.getElementById('status');
   const submitButton = document.getElementById('submitButton');
   const registrationIdField = document.getElementById('registrationId');
@@ -479,7 +475,8 @@ window.addEventListener('load', function() {
   form.addEventListener('submit', function(e) {
     e.preventDefault();
 
-    const registrationId = createRegistrationId();
+    document.getElementById('eventDays').value = "Both Days — " + dateRange.formatRange(event.start, event.sunday);
+    const registrationId = createRegistrationId(event.code);
     registrationIdField.value = registrationId;
     sponsorshipStatusField.value = sponsorshipCheckbox.checked ? 'Yes' : 'No';
 
@@ -493,6 +490,7 @@ window.addEventListener('load', function() {
 
     emailjs.sendForm('service_mjhbsxc', 'template_o72wn1w', form)
       .then(() => {
+        clearCheckoutEvent();
         status.textContent = `Registration ${registrationId} submitted successfully. Your information has been sent to the event organizers.`;
         submitButton.textContent = "Registration Submitted";
         form.querySelectorAll('input, select, button').forEach(el => el.disabled = true);
@@ -506,21 +504,6 @@ window.addEventListener('load', function() {
   });
 });
 
-// EVENT COUNTDOWN — Saturday, September 5, 2026 at 11:00 AM Las Vegas time
-const targetDate = new Date("2026-09-05T11:00:00-07:00").getTime();
-function updateCountdown() {
-  const diff = Math.max(targetDate - Date.now(), 0);
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-  document.getElementById("days").innerText = String(days).padStart(2, "0");
-  document.getElementById("hours").innerText = String(hours).padStart(2, "0");
-  document.getElementById("minutes").innerText = String(minutes).padStart(2, "0");
-  document.getElementById("seconds").innerText = String(seconds).padStart(2, "0");
-}
-updateCountdown();
-setInterval(updateCountdown, 1000);
 </script>
 </body>
 </html>
