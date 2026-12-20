@@ -374,6 +374,11 @@ button {
 .reserve-button:hover { color: #000 !important; filter: brightness(1.08); }
 .reservation-note { color: #bbb; font-size: 13px; }
 .payment-disclaimer { margin: 18px auto 8px auto; padding: 14px; border: 1px solid #d4af37; border-radius: 8px; background: #111; color: #f4e4a3; font-weight: bold; line-height: 1.55; text-align: center; }
+
+[hidden] { display: none !important; }
+.event-dates { font-weight: bold; }
+#later-weekend-list { margin: 0 auto; padding: 0; list-style: none; text-align: center; }
+#later-weekend-list li + li { margin-top: .5rem; }
 </style>
 </head>
 <body>
@@ -395,10 +400,10 @@ button {
 </div>
 <div class="container">
 <!-- COUNTDOWN -->
-<div class="countdown-container">
-<div class="countdown-title">EVENT COUNTDOWN</div>
-<div class="countdown-subtitle">Vegas TCG Exchange — Saturday-Sunday September 5th-6th</div>
-<div class="countdown-timer-grid">
+<div class="countdown-container" id="event-banner" hidden>
+<div class="countdown-title" id="event-banner-title">EVENT COUNTDOWN</div>
+<div class="countdown-subtitle" id="event-banner-date"></div>
+<div class="countdown-timer-grid" id="event-timer">
 <div class="countdown-tile"><div class="countdown-num" id="days">00</div><span>DAYS</span></div>
 <div class="countdown-tile"><div class="countdown-num" id="hours">00</div><span>HOURS</span></div>
 <div class="countdown-tile"><div class="countdown-num" id="minutes">00</div><span>MINUTES</span></div>
@@ -409,24 +414,33 @@ button {
     Location: <span><a href="https://www.google.com/maps?q=128+Fremont+Street,+Las+Vegas,+NV" target="_blank">128 Fremont Street, Las Vegas, NV 89101</a> - Longhorn Banquet Room</span>
 </div>
 </div>
-<!-- NEXT EVENT COUNTDOWN -->
+
 <div class="content-wrapper">
 <!-- FORM -->
 <div class="form-container reservation-container">
-<h1>Vendor Table Reservations</h1>
-<p>Reserve your vendor table for Vegas TCG Exchange on September 5th–6th, 2026. Each table reservation includes both event days.</p>
+<h1>Vegas TCG Exchange</h1>
 <h2 style="text-align:center">Event Details</h2>
 <p>Join us for a premier trading card event featuring vendors from across the region. There will be a breakout room for casual play, raffles, trades, and more. Unregistered vendors will not be allowed to make sales in event areas. All areas will be monitored by event staff, and raffles will be held every hour.</p>
-<div class="reservation-summary">
-<p><strong>Saturday, September 5th:</strong> 11:00 AM–5:00 PM</p>
-<p><strong>Sunday, September 6th:</strong> 11:00 AM–5:00 PM</p>
-<p><strong>Location:</strong> <a href="https://www.google.com/maps?q=128+Fremont+Street,+Las+Vegas,+NV" target="_blank">128 Fremont Street, Las Vegas, NV 89101</a> - Longhorn Banquet Room</p>
-<p><strong>Vendor tables:</strong> $220 per table for both days</p>
-<p>You can reserve 1–4 tables on the secure Stripe payment page.</p>
+<div class="reservation-summary" id="featured-details" hidden>
+<p class="event-dates" id="featured-date"></p>
+<p><strong id="event-saturday"></strong> 11:00 AM–5:00 PM</p>
+<p><strong id="event-sunday"></strong> 11:00 AM–5:00 PM</p>
 </div>
+<p><strong>Location:</strong> <a href="https://www.google.com/maps?q=128+Fremont+Street,+Las+Vegas,+NV" target="_blank">128 Fremont Street, Las Vegas, NV 89101</a> - Longhorn Banquet Room</p>
+<section id="later-weekends" hidden>
+<h2 style="text-align:center">More upcoming weekends</h2>
+<ul id="later-weekend-list"></ul>
+</section>
+<p id="no-events" hidden>No upcoming weekends are currently scheduled. Check back for new dates.</p>
+<noscript><p>Enable JavaScript to view upcoming dates and the countdown.</p></noscript>
+<section id="event-reservations" hidden>
+<h2 style="text-align:center">Vendor Table Reservations</h2>
+<p>Reserve a table for <strong id="reservation-date"></strong>. Each reservation includes both days.</p>
+<p><strong>Vendor tables:</strong> $220 per table for both days. You can reserve 1–4 tables.</p>
 <p class="payment-disclaimer">DISCLAIMER: This button will direct you to payment for reserving tables. Upon successful payment, it will direct you to the registration page for you to fill out your information. PLEASE DO NOT CLOSE THE PAGE AFTER SUCCESSFUL PAYMENT.</p>
 <a class="reserve-button" href="https://buy.stripe.com/dRm9ATg1V3Td6S024v7wA05">Reserve Tables</a>
 <p class="reservation-note">After successful payment, Stripe will return you to the vendor registration form to submit your business and contact information.</p>
+</section>
 </div>
 <!-- ACCORDION -->
 <div class="accordion-container">
@@ -568,7 +582,7 @@ button {
 <div class="toggle">+</div>
 </div>
 <div class="accordion-content">
-					Table reservations are confirmed on a first pay, first receive basis. Select and pay for 1–4 tables through the secure Stripe payment page. After successful payment, Stripe will return you to the vendor registration form. A payment receipt will be emailed by Stripe — check your junk folder if it is not received within 10 minutes.
+					When reservations open, tables are confirmed on a first pay, first receive basis. Select and pay for 1–4 tables through the secure Stripe payment page. After successful payment, Stripe will return you to the vendor registration form. A payment receipt will be emailed by Stripe — check your junk folder if it is not received within 10 minutes.
 				</div>
 </div>
 <!-- 12 -->
@@ -609,24 +623,8 @@ function toggle(el) {
     item.classList.toggle('active');
 }
 
-// EVENT COUNTDOWN — Saturday, September 5, 2026 at 11:00 AM Las Vegas time
-const targetDate = new Date("2026-09-05T11:00:00-07:00").getTime();
-
-function updateCountdown() {
-    const diff = Math.max(targetDate - Date.now(), 0);
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-    document.getElementById("days").innerText = String(days).padStart(2, "0");
-    document.getElementById("hours").innerText = String(hours).padStart(2, "0");
-    document.getElementById("minutes").innerText = String(minutes).padStart(2, "0");
-    document.getElementById("seconds").innerText = String(seconds).padStart(2, "0");
-}
-
-updateCountdown();
-setInterval(updateCountdown, 1000);
 </script>
+<script src="event-schedule.js" defer></script>
+<script src="events.js" defer></script>
 </body>
 </html>
